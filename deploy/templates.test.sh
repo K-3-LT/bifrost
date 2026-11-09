@@ -164,6 +164,23 @@ else:
             text = path.read_text()
             if "app.koyeb.com/deploy" in text and url not in text:
                 fail(f"{rel} carries a Koyeb button URL that differs from the generator output; regenerate it")
+
+# Koyeb guide must warn that a healthy deployment does not prove placeholders were replaced
+# (Bifrost starts fine with CHANGE_ME values; they just become a publicly-known token/key)
+koyeb_guide = root / "docs/deployment-guides/platforms/koyeb.mdx"
+if koyeb_guide.exists():
+    koyeb_text = koyeb_guide.read_text()
+    if "healthy deployment" not in koyeb_text:
+        fail("koyeb.mdx must warn that a healthy deployment does not prove the secret placeholders were replaced (matches the DigitalOcean guide warning)")
+
+# DigitalOcean migration steps must mention stopping writes before pg_dump
+# (pg_dump snapshots at start; writes during the dump + restore are silently lost)
+do_guide = root / "docs/deployment-guides/platforms/digitalocean.mdx"
+if do_guide.exists():
+    do_text = do_guide.read_text()
+    if "pg_dump" in do_text and "stop" not in do_text.lower():
+        fail("digitalocean.mdx migration steps must mention stopping writes (or Bifrost) before pg_dump; writes after the snapshot are lost at cutover")
+
 sys.exit(1 if failed else 0)
 PY
 
