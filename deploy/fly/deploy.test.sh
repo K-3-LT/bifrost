@@ -150,6 +150,17 @@ grep -F 'BIFROST_SETUP_TOKEN=' "$WORK/state/calls" \
 grep -q '^fly secrets import' "$WORK/state/calls" \
   || fail "stdin-secrets: fly secrets import must be called (sensitive values must go via stdin)"
 
+# 8. The Fly.io deployment guide must not say the setup token is "inert afterwards";
+#    it stays active until dashboard auth is enabled in Settings.
+grep -q 'inert' "$SCRIPT_DIR/../../docs/deployment-guides/fly.mdx" \
+  && fail "fly-docs-token: fly.mdx must not say the setup token is 'inert'; update to say it stays active until dashboard auth is enabled" || true
+
+# 9. The Enterprise script invocation example must include FLY_ORG so a team-org deploy
+#    doesn't silently fall back to the personal org and fail on a name-collision create.
+#    The fix is a single line containing both FLY_APP_NAME and FLY_ORG.
+grep 'FLY_APP_NAME' "$SCRIPT_DIR/../../docs/deployment-guides/fly.mdx" | grep -q 'FLY_ORG' \
+  || fail "fly-docs-org: the fly.mdx Enterprise example that sets FLY_APP_NAME must also set FLY_ORG=<org>"
+
 if [[ $FAILED -ne 0 ]]; then
   exit 1
 fi

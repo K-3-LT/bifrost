@@ -223,6 +223,11 @@ else
     cat "$WORK/log" >&2; fail "commented-region: script exited non-zero"
 fi
 
+# 14b. deploy/README.md must document verify-full for Azure PG_SSL_MODE; `require` omits the
+#      server certificate check the Flexible Server module actually configures.
+grep -qE '\bverify-full\b' "$SCRIPT_DIR/../README.md" \
+  || fail "azure-tls: deploy/README.md must document PG_SSL_MODE as verify-full for Azure (not require)"
+
 # 14. The azurerm_postgresql_flexible_server lifecycle must list storage_mb in ignore_changes so
 #     Azure-managed automatic storage growth does not make the config appear to request a decrease,
 #     which AzureRM 4.30+ treats as ForceNew and would replace the populated server.
