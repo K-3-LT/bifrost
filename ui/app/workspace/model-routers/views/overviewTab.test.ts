@@ -1,7 +1,7 @@
 import type { ModelRouter, ModelRouterTarget } from "@/lib/types/complexityRouter";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DECISION_CONFIG } from "@/lib/types/complexityRouter";
-import { classifierSummary, modelCount, overviewStatus, tiersWithModels, trafficPeriodLabel } from "./overviewTab";
+import { classifierSummary, modelCount, modelLabel, overviewStatus, splitShares, tiersWithFallbacks, tiersWithModels } from "./overviewTab";
 
 const router = (targets: ModelRouterTarget[]) => ({ targets }) as unknown as ModelRouter;
 
@@ -87,22 +87,6 @@ describe("modelCount", () => {
 	});
 });
 
-describe("trafficPeriodLabel", () => {
-	const t = (key: string) => `t(${key})`;
-
-	it("names a preset as the picker names it", () => {
-		expect(trafficPeriodLabel({ period: "7d" }, t, "UTC")).toBe("t(timePeriods.7d)");
-		expect(trafficPeriodLabel({ period: "this_month" }, t, "UTC")).toBe("t(timePeriods.this_month)");
-	});
-
-	it("names a custom range by its dates, in the picker's timezone", () => {
-		// 23:30 on March 3 to 00:30 on March 4 in Los Angeles, which is all March 4 in UTC.
-		const range = { start: Date.UTC(2026, 2, 4, 7, 30) / 1000, end: Date.UTC(2026, 2, 4, 8, 30) / 1000 };
-		expect(trafficPeriodLabel(range, t, "America/Los_Angeles")).toContain("Mar 3");
-		expect(trafficPeriodLabel(range, t, "UTC")).not.toContain("Mar 3");
-	});
-});
-
 describe("overviewStatus", () => {
 	it("says the router is off whatever its traffic", () => {
 		expect(overviewStatus(false, "ready", 12)).toBe("off");
@@ -170,5 +154,49 @@ describe("classifierSummary", () => {
 	it("reads a router saved before classifiers had a name as semantic", () => {
 		const legacy = { semantic: { provider: "openai", embedding_model: "text-embedding-3-small" } };
 		expect(classifierSummary(legacy as unknown as ModelRouter, t).name).toBe("classifierNameSemantic");
+	});
+});
+
+describe("tiersWithFallbacks", () => {
+	it("counts each tier whose models carry fallbacks once", () => {
+		expect(
+			tiersWithFallbacks(
+				router([
+					{ tier: "SIMPLE", model: "a", weight: 0.5, fallbacks: ["openai/gpt-4o-mini"] },
+					{ tier: "SIMPLE", model: "b", weight: 0.5, fallbacks: ["openai/gpt-4o-mini"] },
+					{ tier: "COMPLEX", model: "c", weight: 1, fallbacks: [] },
+					{ tier: "MEDIUM", model: "d", weight: 1 },
+				]),
+			),
+		).toBe(1);
+	});
+});
+
+describe("modelLabel", () => {
+	it("names a target by its model, else its provider, else the request's own model", () => {
+		expect(modelLabel({ provider: "openai", model: "gpt-4o", weight: 1 }, "Request's model")).toBe("gpt-4o");
+		expect(modelLabel({ provider: "openai", model: " ", weight: 1 }, "Request's model")).toBe("openai");
+		expect(modelLabel({ weight: 1 }, "Request's model")).toBe("Request's model");
+	});
+});
+
+describe("splitShares", () => {
+	it("gives each provider and model its whole-percent share of the requests counted", () => {
+		expect(
+			splitShares([
+				{ provider: "openai", model: "gpt-4o", requests: 70 },
+				{ provider: "openai", model: "gpt-4o-mini", requests: 30 },
+			]),
+		).toEqual([
+			{ provider: "openai", model: "gpt-4o", share: 70 },
+			{ provider: "openai", model: "gpt-4o-mini", share: 30 },
+		]);
+		expect(splitShares([{ provider: "anthropic", model: "claude", requests: 9 }])).toEqual([
+			{ provider: "anthropic", model: "claude", share: 100 },
+		]);
+	});
+
+	it("has nothing to share when nothing was counted", () => {
+		expect(splitShares([])).toEqual([]);
 	});
 });
